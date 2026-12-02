@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>정통 바둑 (圍棋) - AI & 2인 대국</title>
+<title>정통 바둑 (圍棋) - 30분 / 초읽기 30초</title>
 <style>
   :root {
     --bg: #1c1917;
@@ -12,6 +12,7 @@
     --accent: #d97706;
     --text: #fafaf9;
     --muted: #a8a29e;
+    --danger: #ef4444;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -35,12 +36,12 @@
   header h1 { font-size: 1.2rem; font-weight: 800; color: #fbbf24; }
   .layout {
     flex: 1;
-    max-width: 1200px;
+    max-width: 1220px;
     width: 100%;
     margin: 0 auto;
     padding: 18px;
     display: grid;
-    grid-template-columns: 1fr 310px;
+    grid-template-columns: 1fr 330px;
     gap: 20px;
     align-items: start;
   }
@@ -68,7 +69,7 @@
     padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
   .status-card {
     background: #1c1917;
@@ -79,42 +80,105 @@
   }
   .turn-text { font-size: 1.05rem; font-weight: 800; color: #fde047; margin-bottom: 4px; }
   .sub-text { font-size: 0.82rem; color: var(--muted); }
-  .prisoners {
+
+  /* 타이머 + 사석 통합 플레이어 패널 */
+  .timers-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
-  .p-box {
+  .p-card {
     background: #1c1917;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    border: 2px solid var(--border);
+    border-radius: 10px;
     padding: 10px;
     text-align: center;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
   }
-  .p-box strong { display: block; font-size: 1.25rem; margin-top: 4px; color: #fbbf24; }
-  .control-group { display: flex; flex-direction: column; gap: 6px; }
-  label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+  .p-card.active {
+    border-color: #fbbf24;
+    background: #241e18;
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.2);
+  }
+  .p-card.urgent {
+    border-color: var(--danger);
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
+  }
+  .p-name {
+    font-size: 0.84rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+  }
+  .clock-main {
+    font-size: 1.45rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #fafaf9;
+    letter-spacing: 0.5px;
+    line-height: 1.2;
+  }
+  .clock-main.byoyomi-mode {
+    color: #f87171;
+  }
+  .byoyomi-info {
+    display: inline-block;
+    margin-top: 5px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: #292524;
+    color: #fbbf24;
+  }
+  .byoyomi-info.urgent-badge {
+    background: var(--danger);
+    color: #fff;
+    animation: blink 0.8s infinite alternate;
+  }
+  @keyframes blink {
+    from { opacity: 1; }
+    to { opacity: 0.6; }
+  }
+  .cap-line {
+    margin-top: 7px;
+    padding-top: 6px;
+    border-top: 1px dashed #3a3532;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .cap-line strong {
+    color: #fbbf24;
+    font-size: 0.88rem;
+  }
+
+  .control-group { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: 0.79rem; color: var(--muted); font-weight: 600; }
   select, button {
     width: 100%;
-    padding: 9px 12px;
+    padding: 8px 12px;
     border-radius: 8px;
     border: 1px solid var(--border);
     background: #1c1917;
     color: var(--text);
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     font-weight: 600;
     cursor: pointer;
   }
-  button:hover { border-color: #fbbf24; background: #332e2c; }
+  button:hover:not(:disabled) { border-color: #fbbf24; background: #332e2c; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
   button.primary { background: var(--accent); border-color: #f59e0b; color: #fff; }
-  button.primary:hover { background: #f59e0b; }
+  button.primary:hover:not(:disabled) { background: #f59e0b; }
   .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .eval-box {
     background: rgba(217, 119, 6, 0.12);
     border: 1px solid rgba(217, 119, 6, 0.4);
     border-radius: 8px;
     padding: 10px;
-    font-size: 0.84rem;
+    font-size: 0.83rem;
     line-height: 1.5;
     color: #fef3c7;
   }
@@ -125,9 +189,11 @@
 </head>
 <body>
   <header>
-    <h1>⚫⚪ 정통 바둑 (圍棋)</h1>
-    <div style="display:flex; gap:10px; align-items:center;">
-      <button style="width:auto; padding:6px 12px;" onclick="toggleCoords()">좌표 표시 전환</button>
+    <h1>⚫⚪ 정통 바둑 (圍棋) · 30분 / 초읽기 30초</h1>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <button style="width:auto; padding:6px 12px;" onclick="location.href='../index.html'">🏠 메인으로</button>
+      <button id="pauseBtn" style="width:auto; padding:6px 12px;" onclick="togglePause()">⏸ 일시정지</button>
+      <button style="width:auto; padding:6px 12px;" onclick="toggleCoords()">좌표 전환</button>
       <button id="sndBtn" style="width:auto; padding:6px 12px;" onclick="toggleSound()">🔊 착수음 켜짐</button>
     </div>
   </header>
@@ -140,17 +206,22 @@
     <aside class="sidebar">
       <div class="status-card">
         <div class="turn-text" id="turnStatus">흑 차례 (1수)</div>
-        <div class="sub-text" id="infoStatus">덤 6.5집 · AI 대국</div>
+        <div class="sub-text" id="infoStatus">덤 6.5집 · 기본 30분 / 초읽기 30초(3회)</div>
       </div>
 
-      <div class="prisoners">
-        <div class="p-box">
-          <span style="font-size:0.82rem;">⚫ 흑 사석 (따낸 돌)</span>
-          <strong id="capBlack">0</strong>
+      <!-- 흑 / 백 시간 및 사석 패널 -->
+      <div class="timers-grid">
+        <div class="p-card active" id="cardBlack">
+          <div class="p-name">⚫ 흑 (Black)</div>
+          <div class="clock-main" id="timeBlack">30:00</div>
+          <div class="byoyomi-info" id="byoBlack">초읽기 30초 × 3회</div>
+          <div class="cap-line">사석(따낸 돌): <strong id="capBlack">0</strong></div>
         </div>
-        <div class="p-box">
-          <span style="font-size:0.82rem;">⚪ 백 사석 (따낸 돌)</span>
-          <strong id="capWhite">0</strong>
+        <div class="p-card" id="cardWhite">
+          <div class="p-name">⚪ 백 (White)</div>
+          <div class="clock-main" id="timeWhite">30:00</div>
+          <div class="byoyomi-info" id="byoWhite">초읽기 30초 × 3회</div>
+          <div class="cap-line">사석(따낸 돌): <strong id="capWhite">0</strong></div>
         </div>
       </div>
 
@@ -189,16 +260,16 @@
       <button class="primary" onclick="initGame()">새 대국 시작</button>
 
       <div class="btn-row">
-        <button onclick="undoMove()">↩ 한 수 무르기</button>
-        <button onclick="passTurn()">⏭ 패스 (한 수 쉼)</button>
+        <button id="btnUndo" onclick="undoMove()">↩ 한 수 무르기</button>
+        <button id="btnPass" onclick="passTurn()">⏭ 패스 (한 수 쉼)</button>
       </div>
       <div class="btn-row">
-        <button onclick="estimateScore()">📊 형세판단 / 계가</button>
-        <button onclick="resignGame()">🏳 기권하기</button>
+        <button id="btnEval" onclick="estimateScore(false)">📊 형세판단 / 계가</button>
+        <button id="btnResign" onclick="resignGame()">🏳 기권하기</button>
       </div>
 
       <div class="eval-box" id="evalBox">
-        원하는 교차점을 클릭하여 착수하세요. 단수 경고와 패(Ko) 금지 위치가 자동으로 표시됩니다.
+        기본 제한시간 30분, 시간 소진 시 30초 초읽기(3회)가 적용됩니다. 교차점을 클릭해 착수하세요.
       </div>
     </aside>
   </main>
@@ -206,6 +277,11 @@
 <script>
 const canvas = document.getElementById('goban');
 const ctx = canvas.getContext('2d');
+
+// 시간 규정 상수: 기본 30분(1800초), 초읽기 30초 3회
+const MAIN_TIME_SEC = 30 * 60;
+const BYOYOMI_SEC = 30;
+const BYOYOMI_COUNT = 3;
 
 let N = 19;
 let board = [];
@@ -217,13 +293,22 @@ let lastMove = null;
 let hoverPt = null;
 let consecutivePasses = 0;
 let gameOver = false;
+let isPaused = false;
 let showCoords = true;
 let soundOn = true;
 let aiColor = 2;
 let aiLevel = 'mid';
 let komi = 6.5;
 
+// 플레이어별 타이머 상태
+let timers = {
+  1: { main: MAIN_TIME_SEC, byo: BYOYOMI_SEC, periods: BYOYOMI_COUNT, inByoyomi: false },
+  2: { main: MAIN_TIME_SEC, byo: BYOYOMI_SEC, periods: BYOYOMI_COUNT, inByoyomi: false }
+};
+let clockTimer = null;
+
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
 function playStoneSound() {
   if (!soundOn) return;
   if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -240,12 +325,38 @@ function playStoneSound() {
   osc.stop(audioCtx.currentTime + 0.06);
 }
 
+function playBeep(urgent = false) {
+  if (!soundOn) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(urgent ? 880 : 660, audioCtx.currentTime);
+  gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.12);
+}
+
 function toggleSound() {
   soundOn = !soundOn;
   document.getElementById('sndBtn').textContent = soundOn ? '🔊 착수음 켜짐' : '🔇 착수음 꺼짐';
 }
+
 function toggleCoords() {
   showCoords = !showCoords;
+  drawBoard();
+}
+
+function togglePause() {
+  if (gameOver) return;
+  isPaused = !isPaused;
+  document.getElementById('pauseBtn').textContent = isPaused ? '▶ 대국 재개' : '⏸ 일시정지';
+  document.getElementById('evalBox').textContent = isPaused
+    ? '대국이 일시정지되었습니다. 타이머가 멈춰 있습니다.'
+    : '대국이 재개되었습니다.';
   drawBoard();
 }
 
@@ -253,6 +364,101 @@ function getStarPoints(size) {
   if (size === 9) return [[2,2],[6,2],[4,4],[2,6],[6,6]];
   if (size === 13) return [[3,3],[9,3],[6,6],[3,9],[9,9]];
   return [[3,3],[9,3],[15,3],[3,9],[9,9],[15,9],[3,15],[9,15],[15,15]];
+}
+
+function formatMMSS(totalSec) {
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function startClock() {
+  if (clockTimer) clearInterval(clockTimer);
+  clockTimer = setInterval(() => {
+    if (gameOver || isPaused) return;
+
+    const t = timers[currentTurn];
+    const who = currentTurn === 1 ? '흑' : '백';
+
+    if (!t.inByoyomi) {
+      if (t.main > 0) {
+        t.main--;
+        if (t.main === 0) {
+          t.inByoyomi = true;
+          t.byo = BYOYOMI_SEC;
+          playBeep(true);
+          document.getElementById('evalBox').textContent =
+            `${who}의 기본 시간(30분)이 종료되어 30초 초읽기(${t.periods}회)에 돌입합니다.`;
+        }
+      }
+    } else {
+      if (t.byo > 0) {
+        t.byo--;
+        if (t.byo > 0 && t.byo <= 5) {
+          playBeep(t.byo <= 3);
+        }
+        if (t.byo === 0) {
+          t.periods--;
+          if (t.periods > 0) {
+            t.byo = BYOYOMI_SEC;
+            playBeep(true);
+            document.getElementById('evalBox').textContent =
+              `${who} 초읽기 1회 소진! 마지막 ${t.periods}회 남았습니다 (30초).`;
+          } else {
+            endByTimeout(currentTurn);
+            return;
+          }
+        }
+      }
+    }
+    updateClockUI();
+  }, 1000);
+}
+
+function onPlayerMoveCompleted(player) {
+  const t = timers[player];
+  if (t.inByoyomi && t.periods > 0) {
+    t.byo = BYOYOMI_SEC;
+  }
+}
+
+function endByTimeout(loserColor) {
+  gameOver = true;
+  clearInterval(clockTimer);
+  const loser = loserColor === 1 ? '흑' : '백';
+  const winner = loserColor === 1 ? '백' : '흑';
+  updateClockUI();
+  document.getElementById('turnStatus').textContent = `${winner} 시간승!`;
+  document.getElementById('evalBox').innerHTML =
+    `<strong>⏰ 시간 초과</strong><br>${loser}의 기본 30분 및 초읽기 30초(3회)가 모두 소진되어 <b>${winner}</b>이 승리했습니다.`;
+}
+
+function updateClockUI() {
+  [1, 2].forEach(p => {
+    const key = p === 1 ? 'Black' : 'White';
+    const t = timers[p];
+    const card = document.getElementById(`card${key}`);
+    const timeEl = document.getElementById(`time${key}`);
+    const byoEl = document.getElementById(`byo${key}`);
+
+    const isActive = !gameOver && currentTurn === p;
+    card.classList.toggle('active', isActive);
+
+    if (!t.inByoyomi) {
+      timeEl.textContent = formatMMSS(t.main);
+      timeEl.classList.remove('byoyomi-mode');
+      byoEl.textContent = `초읽기 ${BYOYOMI_SEC}초 × ${t.periods}회`;
+      byoEl.classList.remove('urgent-badge');
+      card.classList.remove('urgent');
+    } else {
+      timeEl.textContent = `00:${String(t.byo).padStart(2, '0')}`;
+      timeEl.classList.add('byoyomi-mode');
+      byoEl.textContent = `초읽기 중 (${t.periods}회 남음)`;
+      const isUrgent = isActive && t.byo <= 10;
+      byoEl.classList.toggle('urgent-badge', isUrgent);
+      card.classList.toggle('urgent', isUrgent);
+    }
+  });
 }
 
 function initGame() {
@@ -267,6 +473,14 @@ function initGame() {
   lastMove = null;
   consecutivePasses = 0;
   gameOver = false;
+  isPaused = false;
+  document.getElementById('pauseBtn').textContent = '⏸ 일시정지';
+
+  // 타이머 30분 / 초읽기 30초(3회) 초기화
+  timers = {
+    1: { main: MAIN_TIME_SEC, byo: BYOYOMI_SEC, periods: BYOYOMI_COUNT, inByoyomi: false },
+    2: { main: MAIN_TIME_SEC, byo: BYOYOMI_SEC, periods: BYOYOMI_COUNT, inByoyomi: false }
+  };
 
   if (mode === 'pvp') {
     aiColor = 0;
@@ -296,7 +510,9 @@ function initGame() {
 
   updateUI();
   drawBoard();
-  document.getElementById('evalBox').textContent = '새 대국이 시작되었습니다.';
+  startClock();
+  document.getElementById('evalBox').textContent =
+    '새 대국이 시작되었습니다. 제한시간 30분, 초읽기 30초(3회)가 적용됩니다.';
 
   if (aiColor === currentTurn) {
     setTimeout(aiMove, 450);
@@ -354,13 +570,12 @@ function tryPlay(x, y, color, dryRun = false) {
   }
 
   const selfGrp = getGroupAndLiberties(testBoard, x, y);
-  if (selfGrp.liberties === 0) return null; // Suicide rule
+  if (selfGrp.liberties === 0) return null; // 자충수 금지
 
   if (dryRun) {
     return { board: testBoard, captured: capturedStones.length, selfLibs: selfGrp.liberties };
   }
 
-  // Save state for undo
   history.push({
     board: board.map(r => r.slice()),
     captures: { ...captures },
@@ -375,12 +590,14 @@ function tryPlay(x, y, color, dryRun = false) {
     ? capturedStones[0] : null;
   lastMove = [x, y];
   consecutivePasses = 0;
+
+  onPlayerMoveCompleted(color);
   currentTurn = opp;
   return true;
 }
 
 function handleMove(x, y) {
-  if (gameOver) return;
+  if (gameOver || isPaused) return;
   if (aiColor === currentTurn) return;
   if (tryPlay(x, y, currentTurn)) {
     playStoneSound();
@@ -393,7 +610,7 @@ function handleMove(x, y) {
 }
 
 function aiMove() {
-  if (gameOver || currentTurn !== aiColor) return;
+  if (gameOver || isPaused || currentTurn !== aiColor) return;
   const candidates = [];
   const opp = aiColor === 1 ? 2 : 1;
   const stars = getStarPoints(N);
@@ -404,27 +621,23 @@ function aiMove() {
       if (!res) continue;
       let score = Math.random() * (aiLevel === 'easy' ? 18 : aiLevel === 'mid' ? 6 : 2);
 
-      // Capture bonus
       score += res.captured * 28;
 
-      // Save own group in atari
       for (const [nx, ny] of neighbors(x, y)) {
         if (board[ny][nx] === aiColor) {
           const g = getGroupAndLiberties(board, nx, ny);
           if (g.liberties === 1 && res.selfLibs >= 2) score += 24;
         } else if (board[ny][nx] === opp) {
           const g = getGroupAndLiberties(board, nx, ny);
-          if (g.liberties === 2) score += 12; // Atari attack
+          if (g.liberties === 2) score += 12;
         }
       }
 
-      // Opening star points & 3-4/4-4 preference
       if (stars.some(([sx, sy]) => sx === x && sy === y)) score += 10;
       const edgeDist = Math.min(x, y, N - 1 - x, N - 1 - y);
       if (edgeDist === 0) score -= 12;
       else if (edgeDist === 2 || edgeDist === 3) score += 6;
 
-      // Avoid self-atari
       if (res.selfLibs === 1 && res.captured === 0) score -= 35;
 
       candidates.push({ x, y, score });
@@ -445,13 +658,16 @@ function aiMove() {
 }
 
 function passTurn() {
-  if (gameOver) return;
+  if (gameOver || isPaused) return;
+  onPlayerMoveCompleted(currentTurn);
   consecutivePasses++;
   const who = currentTurn === 1 ? '흑' : '백';
   document.getElementById('evalBox').textContent = `${who}이 패스했습니다. (${consecutivePasses}/2)`;
   if (consecutivePasses >= 2) {
     gameOver = true;
+    clearInterval(clockTimer);
     estimateScore(true);
+    updateClockUI();
     return;
   }
   currentTurn = currentTurn === 1 ? 2 : 1;
@@ -460,7 +676,7 @@ function passTurn() {
 }
 
 function undoMove() {
-  if (history.length === 0 || gameOver) return;
+  if (history.length === 0 || gameOver || isPaused) return;
   let prev = history.pop();
   if (aiColor !== 0 && prev.turn === aiColor && history.length > 0) {
     prev = history.pop();
@@ -478,7 +694,9 @@ function undoMove() {
 function resignGame() {
   if (gameOver) return;
   gameOver = true;
+  clearInterval(clockTimer);
   const winner = currentTurn === 1 ? '백' : '흑';
+  updateClockUI();
   document.getElementById('turnStatus').textContent = `${winner} 불계승!`;
   document.getElementById('evalBox').textContent = `${currentTurn === 1 ? '흑' : '백'}의 기권으로 ${winner}이 승리했습니다.`;
 }
@@ -534,7 +752,9 @@ function updateUI() {
     const turnName = currentTurn === 1 ? '흑 차례' : '백 차례';
     document.getElementById('turnStatus').textContent = `${turnName} (${history.length + 1}수)`;
   }
-  document.getElementById('infoStatus').textContent = `덤 ${komi}집 · ${aiColor === 0 ? '2인 대국' : 'AI 대국'}`;
+  document.getElementById('infoStatus').textContent =
+    `덤 ${komi}집 · ${aiColor === 0 ? '2인 대국' : 'AI 대국'} · 30분/초읽기 30초`;
+  updateClockUI();
 }
 
 function drawBoard() {
@@ -542,7 +762,6 @@ function drawBoard() {
   const pad = showCoords ? 38 : 26;
   const cell = (W - pad * 2) / (N - 1);
 
-  // Kaya wood background
   const grad = ctx.createLinearGradient(0, 0, W, W);
   grad.addColorStop(0, '#e3a857');
   grad.addColorStop(0.5, '#d4943e');
@@ -550,7 +769,6 @@ function drawBoard() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, W);
 
-  // Subtle wood grain
   ctx.strokeStyle = 'rgba(120, 65, 15, 0.08)';
   ctx.lineWidth = 1.5;
   for (let i = 0; i < W; i += 9) {
@@ -560,7 +778,6 @@ function drawBoard() {
     ctx.stroke();
   }
 
-  // Grid lines
   ctx.strokeStyle = '#291708';
   ctx.lineWidth = 1.2;
   for (let i = 0; i < N; i++) {
@@ -569,7 +786,6 @@ function drawBoard() {
     ctx.beginPath(); ctx.moveTo(pos, pad); ctx.lineTo(pos, W - pad); ctx.stroke();
   }
 
-  // Star points
   ctx.fillStyle = '#291708';
   for (const [sx, sy] of getStarPoints(N)) {
     ctx.beginPath();
@@ -577,7 +793,6 @@ function drawBoard() {
     ctx.fill();
   }
 
-  // Coordinates
   if (showCoords) {
     ctx.fillStyle = '#3b200b';
     ctx.font = 'bold 11px sans-serif';
@@ -593,7 +808,6 @@ function drawBoard() {
     }
   }
 
-  // Ko marker
   if (koPoint) {
     const [kx, ky] = koPoint;
     ctx.strokeStyle = '#dc2626';
@@ -601,7 +815,6 @@ function drawBoard() {
     ctx.strokeRect(pad + kx * cell - 6, pad + ky * cell - 6, 12, 12);
   }
 
-  // Stones
   const r = cell * 0.46;
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
@@ -630,7 +843,6 @@ function drawBoard() {
       ctx.fill();
       ctx.restore();
 
-      // Atari warning dot
       const grp = getGroupAndLiberties(board, x, y);
       if (grp.liberties === 1) {
         ctx.fillStyle = '#ef4444';
@@ -641,7 +853,6 @@ function drawBoard() {
     }
   }
 
-  // Last move marker
   if (lastMove) {
     const [lx, ly] = lastMove;
     const cx = pad + lx * cell;
@@ -653,8 +864,7 @@ function drawBoard() {
     ctx.stroke();
   }
 
-  // Hover ghost stone
-  if (hoverPt && !gameOver && aiColor !== currentTurn) {
+  if (hoverPt && !gameOver && !isPaused && aiColor !== currentTurn) {
     const [hx, hy] = hoverPt;
     if (board[hy][hx] === 0) {
       ctx.fillStyle = currentTurn === 1 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.55)';
@@ -662,6 +872,16 @@ function drawBoard() {
       ctx.arc(pad + hx * cell, pad + hy * cell, r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  if (isPaused && !gameOver) {
+    ctx.fillStyle = 'rgba(20, 18, 16, 0.72)';
+    ctx.fillRect(0, 0, W, W);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⏸ 대국 일시정지 중', W / 2, W / 2);
   }
 }
 
