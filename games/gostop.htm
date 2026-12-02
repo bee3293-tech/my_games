@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3인용 정통 고스톱 - 전통 화투 48장</title>
+<style>
+  :root {
+    --felt-dark: #073b27;
+    --felt-mid: #0b5338;
+    --felt-light: #106b49;
+    --gold: #f59e0b;
+    --gold-light: #fde68a;
+    --card-border: #d81b1b;
+    --panel-bg: rgba(4, 28, 19, 0.85);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    font-family: 'Pretendard', 'Malgun Gothic', sans-serif;
+    background: radial-gradient(circle at center, var(--felt-light) 0%, var(--felt-mid) 55%, var(--felt-dark) 100%);
+    color: #f8fafc;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+  header {
+    background: rgba(3, 20, 14, 0.9);
+    border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+    padding: 10px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .title-area {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .title-area h1 {
+    font-size: 1.15rem;
+    color: var(--gold-light);
+    font-weight: 800;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  button {
+    background: #134e38;
+    color: #fff;
+    border: 1px solid rgba(253, 230, 138, 0.4);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  button:hover { background: #196649; border-color: var(--gold); }
+  button.primary { background: #d97706; border-color: #fbbf24; }
+  button.primary:hover { background: #f59e0b; }
+
+  .board {
+    flex: 1;
+    max-width: 1280px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .ai-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .player-box {
+    background: var(--panel-bg);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 10px 12px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .player-box.active-turn {
+    border-color: #fbbf24;
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+  }
+  .player-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.88rem;
+  }
+  .player-name { font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .score-badge {
+    background: #d97706;
+    color: #fff;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.82rem;
+  }
+  .captured-zones {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .zone {
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 6px;
+    padding: 4px 6px;
+    min-height: 54px;
+  }
+  .zone-label {
+    font-size: 0.7rem;
+    color: #a7f3d0;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .zone-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  /* Center Field */
+  .center-field {
+    background: rgba(3, 25, 17, 0.55);
+    border: 2px dashed rgba(253, 230, 138, 0.25);
+    border-radius: 16px;
+    padding: 14px;
+    display: grid;
+    grid-template-columns: 120px 1fr 220px;
+    align-items: center;
+    gap: 14px;
+    min-height: 210px;
+  }
+  .deck-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .deck-stack {
+    width: 66px;
+    height: 100px;
+    border-radius: 7px;
+    background: repeating-linear-gradient(45deg, #b91c1c, #b91c1c 6px, #991b1b 6px, #991b1b 12px);
+    border: 3px solid #fef2f2;
+    box-shadow: 3px 4px 0 #7f1d1d, 6px 8px 14px rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 1.1rem;
+    color: #fef08a;
+  }
+  .table-slots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+  }
+  .slot-group {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    padding: 5px;
+    display: flex;
+    gap: 3px;
+    position: relative;
+  }
+  .slot-month-tag {
+    position: absolute;
+    top: -8px;
+    left: 6px;
+    background: #064e3b;
+    border: 1px solid #34d399;
+    color: #ecfdf5;
+    font-size: 0.65rem;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+  }
+  .log-box {
+    background: rgba(0, 0, 0, 0.45);
+    border-radius: 10px;
+    padding: 10px;
+    height: 170px;
+    overflow-y: auto;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: #d1fae5;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .log-box div { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 2px; }
+
+  /* Hwatu Card Styling */
+  .hwatu-card {
+    width: 62px;
+    height: 94px;
+    background: #ffffff;
+    border: 3px solid var(--card-border);
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.15s, box-shadow 0.15s;
+    flex-shrink: 0;
+  }
+  .hwatu-card.mini {
+    width: 34px;
+    height: 50px;
+    border-width: 2px;
+    border-radius: 4px;
+  }
+  .hwatu-card.playable {
+    cursor: pointer;
+    transform: translateY(-4px);
+    box-shadow: 0 8px 16px rgba(251, 191, 36, 0.5);
+  }
+  .hwatu-card.playable:hover {
+    transform: translateY(-10px) scale(1.04);
+    z-index: 5;
+  }
+  .card-top-badge {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    background: rgba(20, 20, 20, 0.82);
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 800;
+    padding: 0 3px;
+    border-radius: 3px;
+    z-index: 2;
+  }
+  .card-type-badge {
+    position: absolute;
+    bottom: 1px;
+    left: 2px;
+    font-size: 0.62rem;
+    font-weight: 900;
+    padding: 0 4px;
+    border-radius: 3px;
+    z-index: 2;
+    color: #fff;
+  }
+  .badge-gwang { background: #dc2626; }
+  .badge-animal { background: #d97706; }
+  .badge-ribbon { background: #2563eb; }
+  .badge-junk { background: #334155; }
+  .match-hint {
+    position: absolute;
+    top: 1px;
+    left: 2px;
+    background: #10b981;
+    color: #022c22;
+    font-size: 0.6rem;
+    font-weight: 900;
+    padding: 0 4px;
+    border-radius: 3px;
+    z-index: 3;
+  }
+  .mini .card-top-badge, .mini .card-type-badge, .mini .match-hint { display: none; }
+
+  .my-hand-area {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: #06281c;
+    border: 2px solid var(--gold);
+    border-radius: 14px;
+    padding: 22px;
+    max-width: 720px;
+    width: 100%;
+    max-height: 88vh;
+    overflow-y: auto;
+    text-align: center;
+    box-shadow: 0 24px 48px rgba(0,0,0,0.7);
+  }
+  .modal-box h2 { color: var(--gold-light); margin-bottom: 12px; font-size: 1.4rem; }
+  .modal-actions { display: flex; gap: 12px; justify-content: center; margin-top: 18px; }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+    text-align: left;
+  }
+  .gallery-month {
+    background: rgba(255,255,255,0.06);
+    border-radius: 8px;
+    padding: 8px;
+  }
+  .gallery-month-title { font-size: 0.8rem; font-weight: 800; color: var(--gold-light); margin-bottom: 6px; }
+  .gallery-cards { display: flex; gap: 4px; flex-wrap: wrap; }
+
+  @media (max-width: 820px) {
+    .ai-row { grid-template-columns: 1fr; }
+    .center-field { grid-template-columns: 1fr; }
+    .log-box { height: 95px; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="title-area">
+      <h1>🎴 3인용 정통 고스톱</h1>
+      <span id="turnIndicator" style="font-size:0.85rem; color:#fde047; font-weight:700;">게임 준비 완료</span>
+    </div>
+    <div class="controls">
+      <button class="primary" onclick="startNewGame()">새 게임 시작</button>
+      <button onclick="openGallery()">화투 48장 도감</button>
+      <button id="soundBtn" onclick="toggleSound()">🔊 효과음 켜짐</button>
+    </div>
+  </header>
+
+  <main class="board">
+    <!-- AI Players -->
+    <div class="ai-row">
+      <div class="player-box" id="box-1">
+        <div class="player-header">
+          <div class="player-name">🤖 AI 1 (철수) <span id="handCount-1" style="color:#94a3b8; font-weight:500;">(7장)</span></div>
+          <div><span id="goCount-1" style="color:#fca5a5; font-size:0.8rem; margin-right:6px;"></span><span class="score-badge" id="score-1">0점</span></div>
+        </div>
+        <div class="captured-zones" id="cap-1"></div>
+      </div>
+
+      <div class="player-box" id="box-2">
+        <div class="player-header">
+          <div class="player-name">🤖 AI 2 (영희) <span id="handCount-2" style="color:#94a3b8; font-weight:500;">(7장)</span></div>
+          <div><span id="goCount-2" style="color:#fca5a5; font-size:0.8rem; margin-right:6px;"></span><span class="score-badge" id="score-2">0점</span></div>
+        </div>
+        <div class="captured-zones" id="cap-2"></div>
+      </div>
+    </div>
+
+    <!-- Center Table -->
+    <div class="center-field">
+      <div class="deck-area">
+        <div class="deck-stack" id="deckCount">21</div>
+        <div style="font-size:0.78rem; color:#a7f3d0; font-weight:700;">남은 패 더미</div>
+      </div>
+      <div class="table-slots" id="tableSlots"></div>
+      <div class="log-box" id="gameLog"></div>
+    </div>
+
+    <!-- Human Player -->
+    <div class="player-box" id="box-0">
+      <div class="player-header">
+        <div class="player-name">👤 나 (플레이어) <span id="handCount-0" style="color:#94a3b8; font-weight:500;">(7장)</span></div>
+        <div>
+          <span id="goCount-0" style="color:#fca5a5; font-size:0.8rem; margin-right:6px;"></span>
+          <span class="score-badge" id="score-0">0점</span>
+        </div>
+      </div>
+      <div class="captured-zones" id="cap-0"></div>
+      <div class="my-hand-area" id="myHand"></div>
+    </div>
+  </main>
+
+  <!-- Choice / Go-Stop / Result Modal -->
+  <div class="modal-backdrop" id="actionModal">
+    <div class="modal-box">
+      <h2 id="modalTitle">알림</h2>
+      <div id="modalBody" style="line-height:1.6; font-size:0.95rem;"></div>
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <!-- 48-Card Gallery Modal -->
+  <div class="modal-backdrop" id="galleryModal">
+    <div class="modal-box" style="max-width:860px;">
+      <h2>🎴 전통 화투 48장 전체 도감</h2>
+      <p style="font-size:0.85rem; color:#a7f3d0;">1월 송학부터 12월 비까지 총 48장의 화투패 구성입니다.</p>
+      <div class="gallery-grid" id="galleryGrid"></div>
+      <div class="modal-actions">
+        <button class="primary" onclick="document.getElementById('galleryModal').classList.remove('open')">닫기</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const MONTHS = [
+  "", "1월 송학", "2월 매조", "3월 벚꽃", "4월 흑싸리", "5월 난초", "6월 모란",
+  "7월 홍싸리", "8월 공산", "9월 국진", "10월 단풍", "11월 오동", "12월 비"
+];
+
+// 48 Hwatu Cards Definition
+const DECK_TEMPLATE = [
+  // 1월 송학
+  { id: 1, m: 1, type: 'gwang', name: '송학 광', label: '광', bird: false, ribbon: '', pi: 0 },
+  { id: 2, m: 1, type: 'ribbon', name: '송학 홍단', label: '홍단', bird: false, ribbon: 'hong', pi: 0 },
+  { id: 3, m: 1, type: 'junk', name: '송학 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 4, m: 1, type: 'junk', name: '송학 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 2월 매조
+  { id: 5, m: 2, type: 'animal', name: '매조 휘파람새', label: '고도리', bird: true, ribbon: '', pi: 0 },
+  { id: 6, m: 2, type: 'ribbon', name: '매조 홍단', label: '홍단', bird: false, ribbon: 'hong', pi: 0 },
+  { id: 7, m: 2, type: 'junk', name: '매조 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 8, m: 2, type: 'junk', name: '매조 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 3월 벚꽃
+  { id: 9, m: 3, type: 'gwang', name: '벚꽃 광', label: '광', bird: false, ribbon: '', pi: 0 },
+  { id: 10, m: 3, type: 'ribbon', name: '벚꽃 홍단', label: '홍단', bird: false, ribbon: 'hong', pi: 0 },
+  { id: 11, m: 3, type: 'junk', name: '벚꽃 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 12, m: 3, type: 'junk', name: '벚꽃 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 4월 흑싸리
+  { id: 13, m: 4, type: 'animal', name: '흑싸리 두견새', label: '고도리', bird: true, ribbon: '', pi: 0 },
+  { id: 14, m: 4, type: 'ribbon', name: '흑싸리 초단', label: '초단', bird: false, ribbon: 'cho', pi: 0 },
+  { id: 15, m: 4, type: 'junk', name: '흑싸리 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 16, m: 4, type: 'junk', name: '흑싸리 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 5월 난초
+  { id: 17, m: 5, type: 'animal', name: '난초 팔교', label: '열끗', bird: false, ribbon: '', pi: 0 },
+  { id: 18, m: 5, type: 'ribbon', name: '난초 초단', label: '초단', bird: false, ribbon: 'cho', pi: 0 },
+  { id: 19, m: 5, type: 'junk', name: '난초 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 20, m: 5, type: 'junk', name: '난초 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 6월 모란
+  { id: 21, m: 6, type: 'animal', name: '모란 나비', label: '열끗', bird: false, ribbon: '', pi: 0 },
+  { id: 22, m: 6, type: 'ribbon', name: '모란 청단', label: '청단', bird: false, ribbon: 'cheong', pi: 0 },
+  { id: 23, m: 6, type: 'junk', name: '모란 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 24, m: 6, type: 'junk', name: '모란 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 7월 홍싸리
+  { id: 25, m: 7, type: 'animal', name: '홍싸리 멧돼지', label: '열끗', bird: false, ribbon: '', pi: 0 },
+  { id: 26, m: 7, type: 'ribbon', name: '홍싸리 초단', label: '초단', bird: false, ribbon: 'cho', pi: 0 },
+  { id: 27, m: 7, type: 'junk', name: '홍싸리 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 28, m: 7, type: 'junk', name: '홍싸리 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 8월 공산
+  { id: 29, m: 8, type: 'gwang', name: '공산 광', label: '광', bird: false, ribbon: '', pi: 0 },
+  { id: 30, m: 8, type: 'animal', name: '공산 기러기', label: '고도리', bird: true, ribbon: '', pi: 0 },
+  { id: 31, m: 8, type: 'junk', name: '공산 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 32, m: 8, type: 'junk', name: '공산 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 9월 국진
+  { id: 33, m: 9, type: 'animal', name: '국진 술잔', label: '국진', bird: false, ribbon: '', pi: 2, gukjin: true },
+  { id: 34, m: 9, type: 'ribbon', name: '국진 청단', label: '청단', bird: false, ribbon: 'cheong', pi: 0 },
+  { id: 35, m: 9, type: 'junk', name: '국진 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 36, m: 9, type: 'junk', name: '국진 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 10월 단풍
+  { id: 37, m: 10, type: 'animal', name: '단풍 사슴', label: '열끗', bird: false, ribbon: '', pi: 0 },
+  { id: 38, m: 10, type: 'ribbon', name: '단풍 청단', label: '청단', bird: false, ribbon: 'cheong', pi: 0 },
+  { id: 39, m: 10, type: 'junk', name: '단풍 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 40, m: 10, type: 'junk', name: '단풍 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 11월 오동
+  { id: 41, m: 11, type: 'gwang', name: '오동 광', label: '광', bird: false, ribbon: '', pi: 0 },
+  { id: 42, m: 11, type: 'junk', name: '오동 쌍피', label: '쌍피', bird: false, ribbon: '', pi: 2 },
+  { id: 43, m: 11, type: 'junk', name: '오동 피1', label: '피', bird: false, ribbon: '', pi: 1 },
+  { id: 44, m: 11, type: 'junk', name: '오동 피2', label: '피', bird: false, ribbon: '', pi: 1 },
+  // 12월 비
+  { id: 45, m: 12, type: 'gwang', name: '비 광', label: '비광', bird: false, ribbon: '', pi: 0, rainGwang: true },
+  { id: 46, m: 12, type: 'animal', name: '비 제비', label: '열끗', bird: false, ribbon: '', pi: 0 },
+  { id: 47, m: 12, type: 'ribbon', name: '비 띠', label: '비단', bird: false, ribbon: 'bi', pi: 0 },
+  { id: 48, m: 12, type: 'junk', name: '비 쌍피', label: '쌍피', bird: false, ribbon: '', pi: 2 }
+];
+
+let soundEnabled = true;
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playSnap(freq = 320) {
+  if (!soundEnabled) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(90, audioCtx.currentTime + 0.08);
+  gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.09);
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  document.getElementById('soundBtn').textContent = soundEnabled ? '🔊 효과음 켜짐' : '🔇 효과음 꺼짐';
+}
+
+function renderCardSVG(card) {
+  const m = card.m;
+  let art = '';
+  // Traditional folk art vector motifs by month & card type
+  if (m === 1) {
+    art = `<path d="M5 90 Q25 65 55 90 Z" fill="#141414"/>
+           <path d="M12 90 L16 40 M15 55 L35 45 M14 68 L4 58" stroke="#141414" stroke-width="3.5" fill="none"/>
+           <circle cx="15" cy="40" r="10" fill="#15803d"/><circle cx="34" cy="44" r="8" fill="#15803d"/>`;
+    if (card.type === 'gwang') art += `<circle cx="44" cy="24" r="11" fill="#e02424"/>`;
+  } else if (m === 2) {
+    art = `<path d="M8 90 Q24 50 48 25" stroke="#141414" stroke-width="4" fill="none"/>
+           <circle cx="25" cy="48" r="5" fill="#e02424"/><circle cx="42" cy="30" r="6" fill="#e02424"/><circle cx="16" cy="65" r="5" fill="#e02424"/>`;
+    if (card.type === 'animal') art += `<ellipse cx="38" cy="54" rx="10" ry="6" fill="#f5b800" stroke="#141414" stroke-width="1.5"/>`;
+  } else if (m === 3) {
+    art = `<circle cx="20" cy="32" r="11" fill="#f43f5e"/><circle cx="42" cy="28" r="10" fill="#fb7185"/><circle cx="32" cy="48" r="11" fill="#fda4af"/>`;
+    if (card.type === 'gwang') art += `<rect x="6" y="64" width="48" height="26" fill="#e02424"/><path d="M6 64 L30 76 L54 64" stroke="#f5b800" stroke-width="3" fill="none"/>`;
+  } else if (m === 4) {
+    art = `<path d="M16 15 L16 90 M32 20 L32 90 M46 15 L46 90" stroke="#141414" stroke-width="3"/>
+           <path d="M10 30 L22 36 M26 42 L38 48 M40 28 L52 34" stroke="#141414" stroke-width="2.5"/>`;
+    if (card.type === 'animal') art += `<path d="M12 22 A10 10 0 1 0 26 32 A7 7 0 1 1 12 22 Z" fill="#f5b800"/><circle cx="40" cy="48" r="8" fill="#e02424"/>`;
+  } else if (m === 5) {
+    art = `<path d="M14 90 Q18 45 8 22 M28 90 Q30 40 34 18 M44 90 Q40 50 52 26" stroke="#15803d" stroke-width="3.5" fill="none"/>`;
+    if (card.type === 'animal') art += `<path d="M4 62 L56 50 L56 64 L4 76 Z" fill="#f5b800" stroke="#141414" stroke-width="1.5"/>`;
+  } else if (m === 6) {
+    art = `<circle cx="30" cy="56" r="17" fill="#e02424"/><circle cx="30" cy="56" r="7" fill="#f5b800"/>
+           <path d="M12 76 L24 68 M48 76 L36 68" stroke="#15803d" stroke-width="4"/>`;
+    if (card.type === 'animal') art += `<circle cx="22" cy="24" r="5" fill="#f5b800"/><circle cx="34" cy="24" r="5" fill="#2563eb"/>`;
+  } else if (m === 7) {
+    art = `<path d="M14 90 Q26 55 18 20 M44 90 Q34 55 42 22" stroke="#141414" stroke-width="3" fill="none"/>
+           <circle cx="18" cy="28" r="5" fill="#e02424"/><circle cx="42" cy="32" r="5" fill="#e02424"/>`;
+    if (card.type === 'animal') art += `<ellipse cx="32" cy="64" rx="16" ry="11" fill="#92400e" stroke="#141414" stroke-width="1.5"/>`;
+  } else if (m === 8) {
+    art = `<path d="M4 90 Q30 56 56 90 Z" fill="#141414"/>`;
+    if (card.type === 'gwang') art += `<rect x="4" y="4" width="52" height="54" fill="#e02424"/><circle cx="30" cy="32" r="14" fill="#ffffff"/>`;
+    if (card.type === 'animal') art += `<path d="M12 30 L22 24 L30 32 M32 22 L42 16 L50 24" stroke="#141414" stroke-width="3" fill="none"/>`;
+  } else if (m === 9) {
+    art = `<circle cx="22" cy="60" r="12" fill="#f5b800" stroke="#e02424" stroke-width="2"/><circle cx="40" cy="68" r="10" fill="#e02424"/>`;
+    if (card.type === 'animal') art += `<rect x="16" y="20" width="28" height="22" rx="4" fill="#e02424" stroke="#f5b800" stroke-width="2"/><text x="30" y="36" text-anchor="middle" fill="#fde047" font-size="13" font-weight="900">壽</text>`;
+  } else if (m === 10) {
+    art = `<polygon points="30,22 36,36 50,36 39,45 43,58 30,50 17,58 21,45 10,36 24,36" fill="#e02424"/>`;
+    if (card.type === 'animal') art += `<rect x="20" y="54" width="22" height="26" rx="4" fill="#f5b800" stroke="#141414" stroke-width="1.5"/>`;
+  } else if (m === 11) {
+    art = `<path d="M12 88 L30 62 L48 88 Z" fill="#141414"/><circle cx="30" cy="40" r="14" fill="#141414"/>`;
+    if (card.type === 'gwang') art += `<path d="M10 24 Q30 8 50 24" stroke="#e02424" stroke-width="5" fill="none"/><circle cx="30" cy="24" r="6" fill="#f5b800"/>`;
+    if (card.pi === 2) art += `<circle cx="30" cy="40" r="6" fill="#e02424"/>`;
+  } else if (m === 12) {
+    art = `<path d="M10 10 L10 88 M22 10 L22 88 M48 10 L48 88" stroke="#1565c0" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    if (card.type === 'gwang') art += `<path d="M12 42 Q30 22 48 42 Z" fill="#e02424"/><rect x="24" y="42" width="12" height="34" fill="#141414"/>`;
+    if (card.type === 'animal') art += `<path d="M14 42 L30 34 L46 42 L30 48 Z" fill="#141414"/>`;
+  }
+
+  if (card.ribbon) {
+    const rColor = card.ribbon === 'cheong' ? '#1565c0' : '#e02424';
+    art += `<rect x="19" y="24" width="14" height="46" rx="2" fill="${rColor}" stroke="#fff" stroke-width="1.2" transform="rotate(-10 26 47)"/>`;
+  }
+
+  return `<svg viewBox="0 0 60 90" width="100%" height="100%">${art}</svg>`;
+}
+
+function createCardElement(card, options = {}) {
+  const el = document.createElement('div');
+  el.className = 'hwatu-card' + (options.mini ? ' mini' : '') + (options.playable ? ' playable' : '');
+  const badgeClass = card.type === 'gwang' ? 'badge-gwang'
+    : card.type === 'animal' ? 'badge-animal'
+    : card.type === 'ribbon' ? 'badge-ribbon' : 'badge-junk';
+
+  el.innerHTML = `
+    ${options.match ? '<span class="match-hint">먹음</span>' : ''}
+    <span class="card-top-badge">${card.m}월</span>
+    ${renderCardSVG(card)}
+    <span class="card-type-badge ${badgeClass}">${card.label}</span>
+  `;
+  if (options.onClick) el.onclick = options.onClick;
+  return el;
+}
+
+// Game State
+let state = {};
+
+function addLog(msg) {
+  const log = document.getElementById('gameLog');
+  const item = document.createElement('div');
+  item.textContent = msg;
+  log.prepend(item);
+}
+
+function startNewGame() {
+  document.getElementById('actionModal').classList.remove('open');
+  document.getElementById('gameLog').innerHTML = '';
+
+  const deck = DECK_TEMPLATE.map(c => ({ ...c }));
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+
+  state = {
+    deck,
+    players: [
+      { id: 0, name: '나', hand: [], gwang: [], animal: [], ribbon: [], junk: [], goCount: 0, maxScore: 0, shake: 1, gukjinAsPi: false },
+      { id: 1, name: 'AI 1 (철수)', hand: [], gwang: [], animal: [], ribbon: [], junk: [], goCount: 0, maxScore: 0, shake: 1, gukjinAsPi: true },
+      { id: 2, name: 'AI 2 (영희)', hand: [], gwang: [], animal: [], ribbon: [], junk: [], goCount: 0, maxScore: 0, shake: 1, gukjinAsPi: true }
+    ],
+    table: {}, // month -> array of cards
+    turn: 0,
+    busy: false,
+    over: false
+  };
+
+  for (let m = 1; m <= 12; m++) state.table[m] = [];
+
+  // Deal: 7 cards each, 6 on table, 21 in deck
+  for (let i = 0; i < 7; i++) {
+    state.players[0].hand.push(state.deck.pop());
+    state.players[1].hand.push(state.deck.pop());
+    state.players[2].hand.push(state.deck.pop());
+  }
+  for (let i = 0; i < 6; i++) {
+    const c = state.deck.pop();
+    state.table[c.m].push(c);
+  }
+
+  state.players[0].hand.sort((a, b) => a.m - b.m || a.id - b.id);
+  addLog('새 게임이 시작되었습니다! 선(나)부터 패를 냅니다.');
+  renderAll();
+}
+
+function calculateScore(p) {
+  let score = 0;
+  // Gwang
+  const gCount = p.gwang.length;
+  const hasRain = p.gwang.some(c => c.rainGwang);
+  if (gCount === 5) score += 15;
+  else if (gCount === 4) score += 4;
+  else if (gCount === 3) score += hasRain ? 2 : 3;
+
+  // Animal (열끗)
+  const effectiveAnimals = p.animal.filter(c => !(c.gukjin && p.gukjinAsPi));
+  if (effectiveAnimals.length >= 5) score += (effectiveAnimals.length - 4);
+  const birds = effectiveAnimals.filter(c => c.bird).length;
+  if (birds === 3) score += 5; // 고도리
+
+  // Ribbon (띠)
+  if (p.ribbon.length >= 5) score += (p.ribbon.length - 4);
+  const hong = p.ribbon.filter(c => c.ribbon === 'hong').length;
+  const cheong = p.ribbon.filter(c => c.ribbon === 'cheong').length;
+  const cho = p.ribbon.filter(c => c.ribbon === 'cho').length;
+  if (hong === 3) score += 3;
+  if (cheong === 3) score += 3;
+  if (cho === 3) score += 3;
+
+  // Pi (피)
+  let piCount = p.junk.reduce((acc, c) => acc + c.pi, 0);
+  if (p.gukjinAsPi && p.animal.some(c => c.gukjin)) piCount += 2;
+  if (piCount >= 10) score += (piCount - 9);
+
+  // Go bonus
+  score += p.goCount;
+  return { score, piCount, gCount, animalCount: effectiveAnimals.length };
+}
+
+function captureCards(player, cards) {
+  cards.forEach(c => {
+    if (c.type === 'gwang') player.gwang.push(c);
+    else if (c.type === 'animal') player.animal.push(c);
+    else if (c.type === 'ribbon') player.ribbon.push(c);
+    else player.junk.push(c);
+  });
+}
+
+function stealPiFromOthers(winner, count = 1) {
+  [0, 1, 2].forEach(idx => {
+    if (idx === winner.id) return;
+    const victim = state.players[idx];
+    for (let i = 0; i < count; i++) {
+      if (victim.junk.length > 0) {
+        // Prefer 1-pi first
+        const singleIdx = victim.junk.findIndex(c => c.pi === 1);
+        const stolen = victim.junk.splice(singleIdx >= 0 ? singleIdx : 0, 1)[0];
+        winner.junk.push(stolen);
+      }
+    }
+  });
+}
+
+function isTableEmpty() {
+  for (let m = 1; m <= 12; m++) {
+    if (state.table[m].length > 0) return false;
+  }
+  return true;
+}
+
+async function playTurn(playerIdx, cardIndex) {
+  if (state.busy || state.over || state.turn !== playerIdx) return;
+  state.busy = true;
+
+  const player = state.players[playerIdx];
+  const played = player.hand.splice(cardIndex, 1)[0];
+  playSnap(360);
+
+  // Check Bomb (3 of same month in hand + 1 on table)
+  const sameInHand = player.hand.filter(c => c.m === played.m);
+  if (sameInHand.length === 2 && state.table[played.m].length === 1) {
+    // Bomb!
+    const extra1 = player.hand.splice(player.hand.findIndex(c => c.m === played.m), 1)[0];
+    const extra2 = player.hand.splice(player.hand.findIndex(c => c.m === played.m), 1)[0];
+    const tableCard = state.table[played.m].pop();
+    captureCards(player, [played, extra1, extra2, tableCard]);
+    player.shake *= 2;
+    stealPiFromOthers(player, 1);
+    // Add 2 dummy blank cards so turn count stays equal
+    player.hand.push({ id: 900 + Math.random(), m: 0, type: 'blank', name: '폭탄 공패', label: '공패', pi: 0 });
+    player.hand.push({ id: 900 + Math.random(), m: 0, type: 'blank', name: '폭탄 공패', label: '공패', pi: 0 });
+    addLog(`💣 ${player.name} 폭탄! (${MONTHS[played.m]} 4장 획득 & 피 1장씩 강탈)`);
+    renderAll();
+    await flipDeckCard(player, null, false);
+    return;
+  }
+
+  // Blank bomb card played
+  if (played.type === 'blank') {
+    addLog(`${player.name} 공패를 넘겼습니다.`);
+    renderAll();
+    await flipDeckCard(player, null, false);
+    return;
+  }
+
+  // Check Shake (3 in hand, 0 on table)
+  if (sameInHand.length === 2 && state.table[played.m].length === 0) {
+    player.shake *= 2;
+    addLog(`🔥 ${player.name} ${MONTHS[played.m]} 흔들기! (배수 2배)`);
+  }
+
+  const matchedOnTable = state.table[played.m];
+  let chosenFromTable = null;
+
+  if (matchedOnTable.length === 2) {
+    if (playerIdx === 0) {
+      chosenFromTable = await promptChoice(matchedOnTable, `${MONTHS[played.m]} 바닥패 중 가져올 패를 선택하세요`);
+    } else {
+      chosenFromTable = matchedOnTable[0];
+    }
+  }
+
+  await flipDeckCard(player, { played, chosenFromTable }, true);
+}
+
+async function flipDeckCard(player, handAction, hasHandCard) {
+  await new Promise(r => setTimeout(r, 320));
+  const drawn = state.deck.pop();
+  playSnap(280);
+
+  if (!hasHandCard) {
+    // Only process drawn card (after bomb/blank)
+    if (drawn) {
+      const tCards = state.table[drawn.m];
+      if (tCards.length === 0) {
+        tCards.push(drawn);
+      } else if (tCards.length === 1 || tCards.length === 3) {
+        captureCards(player, [drawn, ...tCards.splice(0)]);
+      } else if (tCards.length === 2) {
+        const pick = player.id === 0 ? await promptChoice(tCards, '뒤집은 패와 맞출 바닥패 선택') : tCards[0];
+        tCards.splice(tCards.indexOf(pick), 1);
+        captureCards(player, [drawn, pick]);
+      }
+    }
+  } else {
+    const { played, chosenFromTable } = handAction;
+    const m1 = played.m;
+    const m2 = drawn ? drawn.m : -1;
+
+    if (m1 === m2) {
+      // Same month drawn from deck!
+      const tCount = state.table[m1].length;
+      if (tCount === 0) {
+        // Jjok (쪽)
+        captureCards(player, [played, drawn]);
+        stealPiFromOthers(player, 1);
+        addLog(`💋 ${player.name} 쪽! (${MONTHS[m1]} 획득 + 피 1장 강탈)`);
+      } else if (tCount === 1) {
+        // Ppeok (뻑)
+        state.table[m1].push(played, drawn);
+        addLog(`💥 ${player.name} 뻑(설사)! (${MONTHS[m1]} 3장 쌓임)`);
+      } else if (tCount === 2) {
+        // Ttadak (따닥)
+        captureCards(player, [played, drawn, ...state.table[m1].splice(0)]);
+        stealPiFromOthers(player, 1);
+        addLog(`⚡ ${player.name} 따닥! (${MONTHS[m1]} 4장 싹쓸이 + 피 강탈)`);
+      }
+    } else {
+      // Resolve hand card first
+      const t1 = state.table[m1];
+      if (t1.length === 0) {
+        t1.push(played);
+      } else if (t1.length === 1) {
+        captureCards(player, [played, t1.pop()]);
+      } else if (t1.length === 2) {
+        const pick = chosenFromTable || t1[0];
+        t1.splice(t1.indexOf(pick), 1);
+        captureCards(player, [played, pick]);
+      } else if (t1.length === 3) {
+        // Eating a Ppeok!
+        captureCards(player, [played, ...t1.splice(0)]);
+        stealPiFromOthers(player, 1);
+        addLog(`🎉 ${player.name} 뻑 먹기 성공! 피 1장씩 강탈!`);
+      }
+
+      // Resolve drawn card
+      if (drawn) {
+        const t2 = state.table[m2];
+        if (t2.length === 0) {
+          t2.push(drawn);
+        } else if (t2.length === 1) {
+          captureCards(player, [drawn, t2.pop()]);
+        } else if (t2.length === 2) {
+          const pick2 = player.id === 0 ? await promptChoice(t2, `${MONTHS[m2]} 바닥패 선택`) : t2[0];
+          t2.splice(t2.indexOf(pick2), 1);
+          captureCards(player, [drawn, pick2]);
+        } else if (t2.length === 3) {
+          captureCards(player, [drawn, ...t2.splice(0)]);
+          stealPiFromOthers(player, 1);
+          addLog(`🎉 ${player.name} 뒤집기로 뻑 먹기! 피 1장씩 강탈!`);
+        }
+      }
+    }
+  }
+
+  // Check Pan-sseul-i (판쓸이)
+  if (state.deck.length > 0 && isTableEmpty()) {
+    stealPiFromOthers(player, 1);
+    addLog(`🧹 ${player.name} 판쓸이! 피 1장씩 가져옵니다.`);
+  }
+
+  renderAll();
+
+  // Check Score for Go / Stop
+  const { score } = calculateScore(player);
+  const canStop = score >= 3 && score > player.maxScore;
+
+  if (canStop) {
+    if (player.id === 0) {
+      const stopNow = await promptGoStop(score, player.goCount);
+      if (stopNow) {
+        finishGame(player);
+        return;
+      } else {
+        player.goCount += 1;
+        player.maxScore = score;
+        addLog(`🔥 나: ${player.goCount}고 선언! (현재 ${score}점)`);
+        renderAll();
+      }
+    } else {
+      // AI decision: stop if score >= 5 or deck <= 6
+      if (score >= 5 || state.deck.length <= 6) {
+        finishGame(player);
+        return;
+      } else {
+        player.goCount += 1;
+        player.maxScore = score;
+        addLog(`🔥 ${player.name}: ${player.goCount}고 선언!`);
+        renderAll();
+      }
+    }
+  }
+
+  // Check Nagari (Draw)
+  if (state.deck.length === 0 && state.players.every(p => p.hand.length === 0)) {
+    endNagari();
+    return;
+  }
+
+  // Advance Turn
+  state.turn = (state.turn + 1) % 3;
+  state.busy = false;
+  renderAll();
+
+  if (state.turn !== 0) {
+    setTimeout(() => aiTakeTurn(state.turn), 600);
+  }
+}
+
+function aiTakeTurn(aiIdx) {
+  if (state.over || state.turn !== aiIdx) return;
+  const ai = state.players[aiIdx];
+  if (ai.hand.length === 0) return;
+
+  // Prefer matching a card on table
+  let chosenIdx = ai.hand.findIndex(c => c.m > 0 && state.table[c.m].length > 0);
+  if (chosenIdx === -1) chosenIdx = 0;
+  playTurn(aiIdx, chosenIdx);
+}
+
+function promptChoice(cards, title) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('actionModal');
+    document.getElementById('modalTitle').textContent = title;
+    const body = document.getElementById('modalBody');
+    body.innerHTML = '';
+    const wrap = document.createElement('div');
+    wrap.style.display = 'flex';
+    wrap.style.gap = '16px';
+    wrap.style.justifyContent = 'center';
+    wrap.style.marginTop = '12px';
+
+    cards.forEach(c => {
+      const el = createCardElement(c, {
+        playable: true,
+        onClick: () => {
+          modal.classList.remove('open');
+          resolve(c);
+        }
+      });
+      wrap.appendChild(el);
+    });
+    body.appendChild(wrap);
+    document.getElementById('modalActions').innerHTML = '';
+    modal.classList.add('open');
+  });
+}
+
+function promptGoStop(score, goCount) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('actionModal');
+    document.getElementById('modalTitle').textContent = `현재 ${score}점 달성! (${goCount}고 상태)`;
+    document.getElementById('modalBody').innerHTML = '계속 진행하여 점수를 키우시겠습니까(고), 아니면 승리를 확정하시겠습니까(스톱)?';
+    const actions = document.getElementById('modalActions');
+    actions.innerHTML = '';
+
+    const goBtn = document.createElement('button');
+    goBtn.textContent = `🔥 ${goCount + 1}고 (계속하기)`;
+    goBtn.onclick = () => { modal.classList.remove('open'); resolve(false); };
+
+    const stopBtn = document.createElement('button');
+    stopBtn.className = 'primary';
+    stopBtn.textContent = '🏆 스톱 (승리 확정)';
+    stopBtn.onclick = () => { modal.classList.remove('open'); resolve(true); };
+
+    actions.append(goBtn, stopBtn);
+    modal.classList.add('open');
+  });
+}
+
+function finishGame(winner) {
+  state.over = true;
+  state.busy = false;
+  const wStat = calculateScore(winner);
+  let mult = winner.shake;
+  if (winner.goCount >= 3) mult *= Math.pow(2, winner.goCount - 2);
+
+  let detail = [];
+  if (winner.goCount > 0) detail.push(`${winner.goCount}고`);
+  if (winner.shake > 1) detail.push(`흔들기/폭탄 ×${winner.shake}`);
+  if (wStat.animalCount >= 7) { mult *= 2; detail.push('멍따 ×2'); }
+
+  let totalScore = 0;
+  state.players.forEach(loser => {
+    if (loser.id === winner.id) return;
+    const lStat = calculateScore(loser);
+    let pMult = mult;
+    let bak = [];
+    if (wStat.gCount >= 3 && lStat.gCount === 0) { pMult *= 2; bak.push('광박'); }
+    if (wStat.piCount >= 10 && lStat.piCount <= 5) { pMult *= 2; bak.push('피박'); }
+    const pay = wStat.score * pMult;
+    totalScore += pay;
+    detail.push(`${loser.name} 지불: ${pay}점 ${bak.length ? '(' + bak.join(',') + ')' : ''}`);
+  });
+
+  const modal = document.getElementById('actionModal');
+  document.getElementById('modalTitle').textContent = `🏆 ${winner.name} 스톱 승리!`;
+  document.getElementById('modalBody').innerHTML = `
+    <p style="font-size:1.2rem; font-weight:800; color:#fde047; margin-bottom:10px;">총 획득 점수: ${totalScore}점</p>
+    <p>${detail.join('<br>')}</p>
+  `;
+  const actions = document.getElementById('modalActions');
+  actions.innerHTML = `<button class="primary" onclick="startNewGame()">다시 한 판 치기</button>`;
+  modal.classList.add('open');
+  addLog(`🏆 ${winner.name} 승리! 총 ${totalScore}점 획득`);
+}
+
+function endNagari() {
+  state.over = true;
+  const modal = document.getElementById('actionModal');
+  document.getElementById('modalTitle').textContent = '🤝 나가리 (무승부)';
+  document.getElementById('modalBody').textContent = '모든 패가 소진되었으나 3점 이상 스톱한 플레이어가 없어 무승부(나가리)가 되었습니다.';
+  document.getElementById('modalActions').innerHTML = `<button class="primary" onclick="startNewGame()">새 게임 시작</button>`;
+  modal.classList.add('open');
+}
+
+function renderAll() {
+  document.getElementById('deckCount').textContent = state.deck.length;
+  const names = ['나 (플레이어)', 'AI 1 (철수)', 'AI 2 (영희)'];
+  document.getElementById('turnIndicator').textContent = state.over ? '대국 종료' : `현재 차례: ${names[state.turn]}`;
+
+  // Render Table
+  const tableEl = document.getElementById('tableSlots');
+  tableEl.innerHTML = '';
+  for (let m = 1; m <= 12; m++) {
+    if (state.table[m].length === 0) continue;
+    const grp = document.createElement('div');
+    grp.className = 'slot-group';
+    grp.innerHTML = `<span class="slot-month-tag">${m}월</span>`;
+    state.table[m].forEach(c => grp.appendChild(createCardElement(c)));
+    tableEl.appendChild(grp);
+  }
+
+  // Render Players
+  state.players.forEach((p, idx) => {
+    const box = document.getElementById(`box-${idx}`);
+    box.classList.toggle('active-turn', state.turn === idx && !state.over);
+    document.getElementById(`handCount-${idx}`).textContent = `(${p.hand.length}장)`;
+    const { score, piCount } = calculateScore(p);
+    document.getElementById(`score-${idx}`).textContent = `${score}점`;
+    document.getElementById(`goCount-${idx}`).textContent = p.goCount > 0 ? `${p.goCount}고` : '';
+
+    const capEl = document.getElementById(`cap-${idx}`);
+    capEl.innerHTML = '';
+    const zones = [
+      { title: '광', list: p.gwang, count: p.gwang.length },
+      { title: '열끗', list: p.animal, count: p.animal.length },
+      { title: '띠', list: p.ribbon, count: p.ribbon.length },
+      { title: '피', list: p.junk, count: `${piCount}장` }
+    ];
+    zones.forEach(z => {
+      const zDiv = document.createElement('div');
+      zDiv.className = 'zone';
+      zDiv.innerHTML = `<div class="zone-label"><span>${z.title}</span><span>${z.count}</span></div>`;
+      const cWrap = document.createElement('div');
+      cWrap.className = 'zone-cards';
+      z.list.forEach(c => {
+        const mini = createCardElement(c, { mini: true });
+        if (c.gukjin && idx === 0) {
+          mini.title = '클릭하여 9월 국진을 열끗/쌍피로 전환';
+          mini.style.cursor = 'pointer';
+          mini.onclick = () => { p.gukjinAsPi = !p.gukjinAsPi; renderAll(); };
+        }
+        cWrap.appendChild(mini);
+      });
+      zDiv.appendChild(cWrap);
+      capEl.appendChild(zDiv);
+    });
+  });
+
+  // Render Human Hand
+  const myHandEl = document.getElementById('myHand');
+  myHandEl.innerHTML = '';
+  state.players[0].hand.sort((a, b) => a.m - b.m || a.id - b.id);
+  state.players[0].hand.forEach((c, idx) => {
+    const canMatch = c.m > 0 && state.table[c.m].length > 0;
+    const isMyTurn = state.turn === 0 && !state.busy && !state.over;
+    const cardEl = createCardElement(c, {
+      playable: isMyTurn,
+      match: canMatch,
+      onClick: isMyTurn ? () => playTurn(0, idx) : null
+    });
+    myHandEl.appendChild(cardEl);
+  });
+}
+
+function openGallery() {
+  const grid = document.getElementById('galleryGrid');
+  grid.innerHTML = '';
+  for (let m = 1; m <= 12; m++) {
+    const box = document.createElement('div');
+    box.className = 'gallery-month';
+    box.innerHTML = `<div class="gallery-month-title">${MONTHS[m]}</div>`;
+    const row = document.createElement('div');
+    row.className = 'gallery-cards';
+    DECK_TEMPLATE.filter(c => c.m === m).forEach(c => {
+      const cardEl = createCardElement(c);
+      cardEl.style.width = '50px';
+      cardEl.style.height = '76px';
+      row.appendChild(cardEl);
+    });
+    box.appendChild(row);
+    grid.appendChild(box);
+  }
+  document.getElementById('galleryModal').classList.add('open');
+}
+
+startNewGame();
+</script>
+</body>
+</html>

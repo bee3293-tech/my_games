@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>정통 바둑 (圍棋) - AI & 2인 대국</title>
+<style>
+  :root {
+    --bg: #1c1917;
+    --panel: #292524;
+    --border: #44403c;
+    --accent: #d97706;
+    --text: #fafaf9;
+    --muted: #a8a29e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    font-family: 'Pretendard', 'Malgun Gothic', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: #141210;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  header h1 { font-size: 1.2rem; font-weight: 800; color: #fbbf24; }
+  .layout {
+    flex: 1;
+    max-width: 1200px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 18px;
+    display: grid;
+    grid-template-columns: 1fr 310px;
+    gap: 20px;
+    align-items: start;
+  }
+  .board-wrap {
+    background: #241f1c;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 18px 36px rgba(0,0,0,0.5);
+  }
+  canvas {
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+    cursor: pointer;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+  }
+  .sidebar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .status-card {
+    background: #1c1917;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .turn-text { font-size: 1.05rem; font-weight: 800; color: #fde047; margin-bottom: 4px; }
+  .sub-text { font-size: 0.82rem; color: var(--muted); }
+  .prisoners {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .p-box {
+    background: #1c1917;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+  }
+  .p-box strong { display: block; font-size: 1.25rem; margin-top: 4px; color: #fbbf24; }
+  .control-group { display: flex; flex-direction: column; gap: 6px; }
+  label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+  select, button {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #1c1917;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { border-color: #fbbf24; background: #332e2c; }
+  button.primary { background: var(--accent); border-color: #f59e0b; color: #fff; }
+  button.primary:hover { background: #f59e0b; }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .eval-box {
+    background: rgba(217, 119, 6, 0.12);
+    border: 1px solid rgba(217, 119, 6, 0.4);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: #fef3c7;
+  }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>⚫⚪ 정통 바둑 (圍棋)</h1>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <button style="width:auto; padding:6px 12px;" onclick="toggleCoords()">좌표 표시 전환</button>
+      <button id="sndBtn" style="width:auto; padding:6px 12px;" onclick="toggleSound()">🔊 착수음 켜짐</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <div class="board-wrap">
+      <canvas id="goban" width="640" height="640"></canvas>
+    </div>
+
+    <aside class="sidebar">
+      <div class="status-card">
+        <div class="turn-text" id="turnStatus">흑 차례 (1수)</div>
+        <div class="sub-text" id="infoStatus">덤 6.5집 · AI 대국</div>
+      </div>
+
+      <div class="prisoners">
+        <div class="p-box">
+          <span style="font-size:0.82rem;">⚫ 흑 사석 (따낸 돌)</span>
+          <strong id="capBlack">0</strong>
+        </div>
+        <div class="p-box">
+          <span style="font-size:0.82rem;">⚪ 백 사석 (따낸 돌)</span>
+          <strong id="capWhite">0</strong>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>바둑판 크기</label>
+        <select id="sizeSelect">
+          <option value="9">9×9 입문/속기판</option>
+          <option value="13">13×13 중형판</option>
+          <option value="19" selected>19×19 정통 바둑판</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>대국 모드 & AI 난이도</label>
+        <select id="modeSelect">
+          <option value="ai-easy">AI 대국 (입문 · 내가 흑)</option>
+          <option value="ai-mid" selected>AI 대국 (중수 · 내가 흑)</option>
+          <option value="ai-hard">AI 대국 (고수 · 내가 흑)</option>
+          <option value="ai-white">AI 대국 (중수 · 내가 백)</option>
+          <option value="pvp">2인 로컬 대국 (흑/백 번갈아 두기)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>접바둑 설정</label>
+        <select id="handicapSelect">
+          <option value="0" selected>호선 (덤 6.5집)</option>
+          <option value="2">2점 접바둑</option>
+          <option value="3">3점 접바둑</option>
+          <option value="4">4점 접바둑</option>
+          <option value="5">5점 접바둑</option>
+          <option value="9">9점 접바둑</option>
+        </select>
+      </div>
+
+      <button class="primary" onclick="initGame()">새 대국 시작</button>
+
+      <div class="btn-row">
+        <button onclick="undoMove()">↩ 한 수 무르기</button>
+        <button onclick="passTurn()">⏭ 패스 (한 수 쉼)</button>
+      </div>
+      <div class="btn-row">
+        <button onclick="estimateScore()">📊 형세판단 / 계가</button>
+        <button onclick="resignGame()">🏳 기권하기</button>
+      </div>
+
+      <div class="eval-box" id="evalBox">
+        원하는 교차점을 클릭하여 착수하세요. 단수 경고와 패(Ko) 금지 위치가 자동으로 표시됩니다.
+      </div>
+    </aside>
+  </main>
+
+<script>
+const canvas = document.getElementById('goban');
+const ctx = canvas.getContext('2d');
+
+let N = 19;
+let board = [];
+let currentTurn = 1; // 1 = Black, 2 = White
+let captures = { 1: 0, 2: 0 };
+let history = [];
+let koPoint = null;
+let lastMove = null;
+let hoverPt = null;
+let consecutivePasses = 0;
+let gameOver = false;
+let showCoords = true;
+let soundOn = true;
+let aiColor = 2;
+let aiLevel = 'mid';
+let komi = 6.5;
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playStoneSound() {
+  if (!soundOn) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.055);
+  gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.06);
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  document.getElementById('sndBtn').textContent = soundOn ? '🔊 착수음 켜짐' : '🔇 착수음 꺼짐';
+}
+function toggleCoords() {
+  showCoords = !showCoords;
+  drawBoard();
+}
+
+function getStarPoints(size) {
+  if (size === 9) return [[2,2],[6,2],[4,4],[2,6],[6,6]];
+  if (size === 13) return [[3,3],[9,3],[6,6],[3,9],[9,9]];
+  return [[3,3],[9,3],[15,3],[3,9],[9,9],[15,9],[3,15],[9,15],[15,15]];
+}
+
+function initGame() {
+  N = parseInt(document.getElementById('sizeSelect').value, 10);
+  const mode = document.getElementById('modeSelect').value;
+  const handicap = parseInt(document.getElementById('handicapSelect').value, 10);
+
+  board = Array.from({ length: N }, () => Array(N).fill(0));
+  captures = { 1: 0, 2: 0 };
+  history = [];
+  koPoint = null;
+  lastMove = null;
+  consecutivePasses = 0;
+  gameOver = false;
+
+  if (mode === 'pvp') {
+    aiColor = 0;
+  } else if (mode === 'ai-white') {
+    aiColor = 1;
+    aiLevel = 'mid';
+  } else {
+    aiColor = 2;
+    aiLevel = mode.split('-')[1];
+  }
+
+  if (handicap >= 2) {
+    komi = 0.5;
+    const stars = getStarPoints(N);
+    const order = N === 19
+      ? [[15,3],[3,15],[15,15],[3,3],[9,9],[3,9],[15,9],[9,3],[9,15]]
+      : stars;
+    for (let i = 0; i < Math.min(handicap, order.length); i++) {
+      const [x, y] = order[i];
+      board[y][x] = 1;
+    }
+    currentTurn = 2;
+  } else {
+    komi = 6.5;
+    currentTurn = 1;
+  }
+
+  updateUI();
+  drawBoard();
+  document.getElementById('evalBox').textContent = '새 대국이 시작되었습니다.';
+
+  if (aiColor === currentTurn) {
+    setTimeout(aiMove, 450);
+  }
+}
+
+function neighbors(x, y) {
+  const res = [];
+  if (x > 0) res.push([x - 1, y]);
+  if (x < N - 1) res.push([x + 1, y]);
+  if (y > 0) res.push([x, y - 1]);
+  if (y < N - 1) res.push([x, y + 1]);
+  return res;
+}
+
+function getGroupAndLiberties(bd, sx, sy) {
+  const color = bd[sy][sx];
+  const visited = new Set([`${sx},${sy}`]);
+  const stones = [[sx, sy]];
+  const libs = new Set();
+  let idx = 0;
+  while (idx < stones.length) {
+    const [cx, cy] = stones[idx++];
+    for (const [nx, ny] of neighbors(cx, cy)) {
+      const key = `${nx},${ny}`;
+      if (bd[ny][nx] === 0) {
+        libs.add(key);
+      } else if (bd[ny][nx] === color && !visited.has(key)) {
+        visited.add(key);
+        stones.push([nx, ny]);
+      }
+    }
+  }
+  return { stones, liberties: libs.size };
+}
+
+function tryPlay(x, y, color, dryRun = false) {
+  if (x < 0 || x >= N || y < 0 || y >= N) return null;
+  if (board[y][x] !== 0) return null;
+  if (koPoint && koPoint[0] === x && koPoint[1] === y) return null;
+
+  const testBoard = board.map(row => row.slice());
+  testBoard[y][x] = color;
+  const opp = color === 1 ? 2 : 1;
+  let capturedStones = [];
+
+  for (const [nx, ny] of neighbors(x, y)) {
+    if (testBoard[ny][nx] === opp) {
+      const grp = getGroupAndLiberties(testBoard, nx, ny);
+      if (grp.liberties === 0) {
+        capturedStones.push(...grp.stones);
+        grp.stones.forEach(([gx, gy]) => { testBoard[gy][gx] = 0; });
+      }
+    }
+  }
+
+  const selfGrp = getGroupAndLiberties(testBoard, x, y);
+  if (selfGrp.liberties === 0) return null; // Suicide rule
+
+  if (dryRun) {
+    return { board: testBoard, captured: capturedStones.length, selfLibs: selfGrp.liberties };
+  }
+
+  // Save state for undo
+  history.push({
+    board: board.map(r => r.slice()),
+    captures: { ...captures },
+    koPoint: koPoint ? [...koPoint] : null,
+    lastMove: lastMove ? [...lastMove] : null,
+    turn: currentTurn
+  });
+
+  board = testBoard;
+  captures[color] += capturedStones.length;
+  koPoint = (capturedStones.length === 1 && selfGrp.stones.length === 1 && selfGrp.liberties === 1)
+    ? capturedStones[0] : null;
+  lastMove = [x, y];
+  consecutivePasses = 0;
+  currentTurn = opp;
+  return true;
+}
+
+function handleMove(x, y) {
+  if (gameOver) return;
+  if (aiColor === currentTurn) return;
+  if (tryPlay(x, y, currentTurn)) {
+    playStoneSound();
+    updateUI();
+    drawBoard();
+    if (!gameOver && aiColor === currentTurn) {
+      setTimeout(aiMove, 350);
+    }
+  }
+}
+
+function aiMove() {
+  if (gameOver || currentTurn !== aiColor) return;
+  const candidates = [];
+  const opp = aiColor === 1 ? 2 : 1;
+  const stars = getStarPoints(N);
+
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const res = tryPlay(x, y, aiColor, true);
+      if (!res) continue;
+      let score = Math.random() * (aiLevel === 'easy' ? 18 : aiLevel === 'mid' ? 6 : 2);
+
+      // Capture bonus
+      score += res.captured * 28;
+
+      // Save own group in atari
+      for (const [nx, ny] of neighbors(x, y)) {
+        if (board[ny][nx] === aiColor) {
+          const g = getGroupAndLiberties(board, nx, ny);
+          if (g.liberties === 1 && res.selfLibs >= 2) score += 24;
+        } else if (board[ny][nx] === opp) {
+          const g = getGroupAndLiberties(board, nx, ny);
+          if (g.liberties === 2) score += 12; // Atari attack
+        }
+      }
+
+      // Opening star points & 3-4/4-4 preference
+      if (stars.some(([sx, sy]) => sx === x && sy === y)) score += 10;
+      const edgeDist = Math.min(x, y, N - 1 - x, N - 1 - y);
+      if (edgeDist === 0) score -= 12;
+      else if (edgeDist === 2 || edgeDist === 3) score += 6;
+
+      // Avoid self-atari
+      if (res.selfLibs === 1 && res.captured === 0) score -= 35;
+
+      candidates.push({ x, y, score });
+    }
+  }
+
+  if (candidates.length === 0) {
+    passTurn();
+    return;
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  const best = candidates[0];
+  tryPlay(best.x, best.y, aiColor);
+  playStoneSound();
+  updateUI();
+  drawBoard();
+}
+
+function passTurn() {
+  if (gameOver) return;
+  consecutivePasses++;
+  const who = currentTurn === 1 ? '흑' : '백';
+  document.getElementById('evalBox').textContent = `${who}이 패스했습니다. (${consecutivePasses}/2)`;
+  if (consecutivePasses >= 2) {
+    gameOver = true;
+    estimateScore(true);
+    return;
+  }
+  currentTurn = currentTurn === 1 ? 2 : 1;
+  updateUI();
+  if (aiColor === currentTurn) setTimeout(aiMove, 400);
+}
+
+function undoMove() {
+  if (history.length === 0 || gameOver) return;
+  let prev = history.pop();
+  if (aiColor !== 0 && prev.turn === aiColor && history.length > 0) {
+    prev = history.pop();
+  }
+  board = prev.board;
+  captures = prev.captures;
+  koPoint = prev.koPoint;
+  lastMove = prev.lastMove;
+  currentTurn = prev.turn;
+  consecutivePasses = 0;
+  updateUI();
+  drawBoard();
+}
+
+function resignGame() {
+  if (gameOver) return;
+  gameOver = true;
+  const winner = currentTurn === 1 ? '백' : '흑';
+  document.getElementById('turnStatus').textContent = `${winner} 불계승!`;
+  document.getElementById('evalBox').textContent = `${currentTurn === 1 ? '흑' : '백'}의 기권으로 ${winner}이 승리했습니다.`;
+}
+
+function estimateScore(final = false) {
+  let blackTerr = 0, whiteTerr = 0;
+  const visited = Array.from({ length: N }, () => Array(N).fill(false));
+
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      if (board[y][x] !== 0 || visited[y][x]) continue;
+      const queue = [[x, y]];
+      visited[y][x] = true;
+      let count = 0;
+      let touchesB = false, touchesW = false;
+      while (queue.length) {
+        const [cx, cy] = queue.shift();
+        count++;
+        for (const [nx, ny] of neighbors(cx, cy)) {
+          if (board[ny][nx] === 1) touchesB = true;
+          else if (board[ny][nx] === 2) touchesW = true;
+          else if (!visited[ny][nx]) {
+            visited[ny][nx] = true;
+            queue.push([nx, ny]);
+          }
+        }
+      }
+      if (touchesB && !touchesW) blackTerr += count;
+      else if (touchesW && !touchesB) whiteTerr += count;
+    }
+  }
+
+  const bTotal = blackTerr + captures[1];
+  const wTotal = whiteTerr + captures[2] + komi;
+  const diff = Math.abs(bTotal - wTotal).toFixed(1);
+  const leader = bTotal > wTotal ? `흑 ${diff}집 우세` : `백 ${diff}집 우세`;
+
+  if (final) {
+    document.getElementById('turnStatus').textContent = bTotal > wTotal ? `흑 ${diff}집 승!` : `백 ${diff}집 승!`;
+  }
+  document.getElementById('evalBox').innerHTML = `
+    <strong>${final ? '최종 계가 결과' : '실시간 형세판단'}</strong><br>
+    ⚫ 흑: 집 ${blackTerr} + 사석 ${captures[1]} = <b>${bTotal}집</b><br>
+    ⚪ 백: 집 ${whiteTerr} + 사석 ${captures[2]} + 덤 ${komi} = <b>${wTotal}집</b><br>
+    판정: <span style="color:#fde047; font-weight:800;">${leader}</span>
+  `;
+}
+
+function updateUI() {
+  document.getElementById('capBlack').textContent = captures[1];
+  document.getElementById('capWhite').textContent = captures[2];
+  if (!gameOver) {
+    const turnName = currentTurn === 1 ? '흑 차례' : '백 차례';
+    document.getElementById('turnStatus').textContent = `${turnName} (${history.length + 1}수)`;
+  }
+  document.getElementById('infoStatus').textContent = `덤 ${komi}집 · ${aiColor === 0 ? '2인 대국' : 'AI 대국'}`;
+}
+
+function drawBoard() {
+  const W = canvas.width;
+  const pad = showCoords ? 38 : 26;
+  const cell = (W - pad * 2) / (N - 1);
+
+  // Kaya wood background
+  const grad = ctx.createLinearGradient(0, 0, W, W);
+  grad.addColorStop(0, '#e3a857');
+  grad.addColorStop(0.5, '#d4943e');
+  grad.addColorStop(1, '#c2802c');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, W);
+
+  // Subtle wood grain
+  ctx.strokeStyle = 'rgba(120, 65, 15, 0.08)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < W; i += 9) {
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.bezierCurveTo(W * 0.3, i + 4, W * 0.7, i - 4, W, i);
+    ctx.stroke();
+  }
+
+  // Grid lines
+  ctx.strokeStyle = '#291708';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < N; i++) {
+    const pos = pad + i * cell;
+    ctx.beginPath(); ctx.moveTo(pad, pos); ctx.lineTo(W - pad, pos); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pos, pad); ctx.lineTo(pos, W - pad); ctx.stroke();
+  }
+
+  // Star points
+  ctx.fillStyle = '#291708';
+  for (const [sx, sy] of getStarPoints(N)) {
+    ctx.beginPath();
+    ctx.arc(pad + sx * cell, pad + sy * cell, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Coordinates
+  if (showCoords) {
+    ctx.fillStyle = '#3b200b';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const letters = 'ABCDEFGHJKLMNOPQRST';
+    for (let i = 0; i < N; i++) {
+      const p = pad + i * cell;
+      ctx.fillText(letters[i], p, 14);
+      ctx.fillText(letters[i], p, W - 14);
+      ctx.fillText(String(N - i), 15, p);
+      ctx.fillText(String(N - i), W - 15, p);
+    }
+  }
+
+  // Ko marker
+  if (koPoint) {
+    const [kx, ky] = koPoint;
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(pad + kx * cell - 6, pad + ky * cell - 6, 12, 12);
+  }
+
+  // Stones
+  const r = cell * 0.46;
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const st = board[y][x];
+      if (st === 0) continue;
+      const cx = pad + x * cell;
+      const cy = pad + y * cell;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetX = 2;
+      ctx.shadowOffsetY = 2;
+
+      const sGrad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+      if (st === 1) {
+        sGrad.addColorStop(0, '#52525b');
+        sGrad.addColorStop(1, '#09090b');
+      } else {
+        sGrad.addColorStop(0, '#ffffff');
+        sGrad.addColorStop(1, '#d6d3d1');
+      }
+      ctx.fillStyle = sGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Atari warning dot
+      const grp = getGroupAndLiberties(board, x, y);
+      if (grp.liberties === 1) {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Last move marker
+  if (lastMove) {
+    const [lx, ly] = lastMove;
+    const cx = pad + lx * cell;
+    const cy = pad + ly * cell;
+    ctx.strokeStyle = board[ly][lx] === 1 ? '#fbbf24' : '#dc2626';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Hover ghost stone
+  if (hoverPt && !gameOver && aiColor !== currentTurn) {
+    const [hx, hy] = hoverPt;
+    if (board[hy][hx] === 0) {
+      ctx.fillStyle = currentTurn === 1 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.55)';
+      ctx.beginPath();
+      ctx.arc(pad + hx * cell, pad + hy * cell, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function getGridPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scale = canvas.width / rect.width;
+  const mx = (e.clientX - rect.left) * scale;
+  const my = (e.clientY - rect.top) * scale;
+  const pad = showCoords ? 38 : 26;
+  const cell = (canvas.width - pad * 2) / (N - 1);
+  const x = Math.round((mx - pad) / cell);
+  const y = Math.round((my - pad) / cell);
+  if (x >= 0 && x < N && y >= 0 && y < N) return [x, y];
+  return null;
+}
+
+canvas.addEventListener('mousemove', e => {
+  hoverPt = getGridPos(e);
+  drawBoard();
+});
+canvas.addEventListener('mouseleave', () => {
+  hoverPt = null;
+  drawBoard();
+});
+canvas.addEventListener('click', e => {
+  const pt = getGridPos(e);
+  if (pt) handleMove(pt[0], pt[1]);
+});
+
+initGame();
+</script>
+</body>
+</html>
